@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>USDT P2P Arbitrage Terminal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #12151b;
+    --surface-2: #181c24;
+    --border: #232830;
+    --border-soft: #1b1f27;
+    --text: #e8eaed;
+    --text-dim: #8b92a0;
+    --text-mute: #565d6b;
+    --teal: #26a17b;      /* Tether brand accent */
+    --teal-soft: rgba(38,161,123,0.12);
+    --amber: #d4a72c;
+    --amber-soft: rgba(212,167,44,0.12);
+    --coral: #ff6b57;
+    --coral-soft: rgba(255,107,87,0.12);
+    --radius: 12px;
+    --font-display: 'Space Grotesk', system-ui, sans-serif;
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(38,161,123,0.06), transparent 40%),
+      radial-gradient(circle at 85% 10%, rgba(212,167,44,0.05), transparent 35%);
+    color: var(--text);
+    font-family: var(--font-body);
+    margin: 0;
+    padding: 32px 20px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  /* ---------- Header ---------- */
+  header { margin-bottom: 28px; }
+
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--teal);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--teal);
+    box-shadow: 0 0 0 0 rgba(38,161,123,0.6);
+    animation: pulse 2s infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(38,161,123,0.55); }
+    70%  { box-shadow: 0 0 0 8px rgba(38,161,123,0); }
+    100% { box-shadow: 0 0 0 0 rgba(38,161,123,0); }
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(24px, 4vw, 34px);
+    margin: 0 0 6px;
+    letter-spacing: -0.01em;
+  }
+
+  .subtitle { color: var(--text-dim); font-size: 14px; max-width: 60ch; line-height: 1.5; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    margin-bottom: 18px;
+  }
+
+  .card h2 {
+    font-family: var(--font-display);
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    margin: 0 0 16px;
+    font-weight: 600;
+  }
+
+  /* ---------- Spot / peg card ---------- */
+  .spot-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .spot-value {
+    font-family: var(--font-mono);
+    font-size: clamp(30px, 5vw, 44px);
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .spot-meta { color: var(--text-mute); font-size: 12px; margin-top: 8px; font-family: var(--font-mono); }
+
+  .peg-gauge { min-width: 220px; flex: 1; max-width: 320px; }
+  .peg-label {
+    display: flex; justify-content: space-between;
+    font-family: var(--font-mono); font-size: 11px; color: var(--text-mute); margin-bottom: 6px;
+  }
+  .peg-track {
+    position: relative; height: 6px; border-radius: 3px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .peg-mid {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--border);
+  }
+  .peg-fill {
+    position: absolute; top: 0; bottom: 0; width: 0%;
+    background: var(--teal); transition: width .4s ease, background .4s ease;
+  }
+  .peg-value { font-family: var(--font-mono); font-size: 13px; margin-top: 6px; }
+
+  /* ---------- Controls ---------- */
+  .controls {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    font-size: 13px; color: var(--text-dim);
+  }
+  .controls .spacer { flex: 1; }
+  select, button.refresh-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  button.refresh-btn:hover, select:hover { border-color: var(--teal); }
+  button.refresh-btn:focus-visible, select:focus-visible {
+    outline: 2px solid var(--teal); outline-offset: 2px;
+  }
+
+  /* ---------- Error banner ---------- */
+  .error-banner {
+    display: none;
+    background: var(--coral-soft);
+    border: 1px solid rgba(255,107,87,0.35);
+    color: #ffb3a8;
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-size: 13px;
+    margin-bottom: 18px;
+    line-height: 1.5;
+  }
+  .error-banner.show { display: block; }
+  .error-banner code { font-family: var(--font-mono); background: rgba(0,0,0,0.25); padding: 1px 5px; border-radius: 4px; }
+
+  /* ---------- Summary strip ---------- */
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .summary-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .summary-card .k {
+    font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em;
+    text-transform: uppercase; color: var(--text-mute); margin-bottom: 6px;
+  }
+  .summary-card .v { font-family: var(--font-mono); font-size: 20px; font-weight: 600; }
+  .summary-card.buy .v { color: var(--teal); }
+  .summary-card.sell .v { color: var(--coral); }
+  .summary-card .sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+  /* ---------- Table ---------- */
+  table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 13.5px; }
+  thead th {
+    text-align: right;
+    color: var(--text-mute);
+    font-weight: 500;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    padding: 0 10px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  thead th:first-child, td:first-child { text-align: left; }
+  tbody td { padding: 13px 10px; border-bottom: 1px solid var(--border-soft); text-align: right; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .15s ease; }
+  tbody tr:hover { background: var(--surface-2); }
+
+  .country-cell { font-family: var(--font-body); font-weight: 500; }
+  .country-cell .fiat { color: var(--text-mute); font-family: var(--font-mono); font-size: 11px; display: block; }
+
+  .teal { color: var(--teal); }
+  .coral { color: var(--coral); }
+  .amber { color: var(--amber); }
+  .dim { color: var(--text-mute); }
+
+  .signal-pill {
+    display: inline-block; padding: 4px 10px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  }
+  .signal-pill.hot   { background: var(--coral-soft); color: var(--coral); }
+  .signal-pill.good  { background: var(--amber-soft); color: var(--amber); }
+  .signal-pill.low   { background: var(--teal-soft); color: var(--teal); }
+  .signal-pill.na     { background: rgba(255,255,255,0.05); color: var(--text-mute); }
+
+  .skeleton td {
+    color: transparent;
+    position: relative;
+  }
+  .skeleton td::after {
+    content: ""; position: absolute; inset: 14px 10px;
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%);
+    background-size: 400% 100%;
+    border-radius: 4px;
+    animation: shimmer 1.4s infinite;
+  }
+  @media (prefers-reduced-motion: reduce) { .skeleton td::after { animation: none; } }
+  @keyframes shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+
+  footer {
+    margin-top: 24px;
+    color: var(--text-mute);
+    font-size: 12px;
+    line-height: 1.7;
+    max-width: 70ch;
+  }
+  footer strong { color: var(--text-dim); }
+
+  @media (max-width: 640px) {
+    thead th:nth-child(4), td:nth-child(4) { display: none; } /* hide local spread on very small screens */
+    .spot-row { align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow"><span class="dot"></span> Live market data · Binance</div>
+    <h1>USDT P2P Arbitrage Terminal</h1>
+    <p class="subtitle">Compares local P2P buy/sell prices across regions against USDT's live USD peg, normalized to a common currency so the spread is actually comparable across borders.</p>
+  </header>
+
+  <div class="error-banner" id="errorBanner"></div>
+
+  <!-- Spot / peg -->
+  <div class="card">
+    <h2>USDT / USD Peg</h2>
+    <div class="spot-row">
+      <div>
+        <div class="spot-value" id="spot" aria-live="polite">--</div>
+        <div class="spot-meta" id="spotMeta">Loading…</div>
+      </div>
+      <div class="peg-gauge">
+        <div class="peg-label"><span>-0.50%</span><span>Peg</span><span>+0.50%</span></div>
+        <div class="peg-track"><div class="peg-mid"></div><div class="peg-fill" id="pegFill"></div></div>
+        <div class="peg-value" id="pegValue">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Best opportunity summary -->
+  <div class="card">
+    <h2>Best Normalized Opportunity (USD-equivalent)</h2>
+    <div class="summary-grid" id="summaryGrid">
+      <div class="summary-card buy">
+        <div class="k">Cheapest buy</div>
+        <div class="v" id="bestBuyVal">—</div>
+        <div class="sub" id="bestBuySub">Waiting for data…</div>
+      </div>
+      <div class="summary-card sell">
+        <div class="k">Best sell</div>
+        <div class="v" id="bestSellVal">—</div>
+        <div class="sub" id="bestSellSub">Waiting for data…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="card">
+    <h2>P2P Prices by Region</h2>
+
+    <div class="controls" style="margin-bottom:14px;">
+      <span id="lastUpdated">Last updated: —</span>
+      <span class="spacer"></span>
+      <span id="countdown">Next refresh in --s</span>
+      <select id="intervalSelect" aria-label="Refresh interval">
+        <option value="15000">15s</option>
+        <option value="30000" selected>30s</option>
+        <option value="60000">60s</option>
+      </select>
+      <button class="refresh-btn" id="refreshBtn">Refresh now</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Region</th>
+          <th>P2P Buy</th>
+          <th>P2P Sell</th>
+          <th>Local Spread</th>
+          <th>USD-equiv. Buy</th>
+          <th>Signal</th>
+        </tr>
+      </thead>
+      <tbody id="table"></tbody>
+    </table>
+  </div>
+
+  <footer>
+    <strong>Data sources:</strong> spot peg from CoinGecko, P2P prices and FX rates from Binance and a public exchange-rate API.
+    <br><strong>Note:</strong> "Local Spread" is each region's own buy/sell gap and does not by itself indicate cross-border profit — currency conversion, transfer costs, platform fees, and withdrawal limits all affect real returns. This tool is informational only, not financial advice.
+    <br><strong>Known limitation:</strong> Binance's P2P endpoint isn't officially opened for cross-origin browser requests, so it can fail with a CORS error depending on where this page is hosted. If that happens here, host this file behind a small server-side proxy that forwards the request — say the word and I'll build one.
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const COUNTRIES = [
+    { name: "USA",    fiat: "USD" },
+    { name: "Europe", fiat: "EUR" },
+    { name: "Saudi",  fiat: "SAR" },
+    { name: "Egypt",  fiat: "EGP" },
+    { name: "Sudan",  fiat: "SDG" }
+  ];
+
+  const els = {
+    spot: document.getElementById("spot"),
+    spotMeta: document.getElementById("spotMeta"),
+    pegFill: document.getElementById("pegFill"),
+    pegValue: document.getElementById("pegValue"),
+    table: document.getElementById("table"),
+    errorBanner: document.getElementById("errorBanner"),
+    lastUpdated: document.getElementById("lastUpdated"),
+    countdown: document.getElementById("countdown"),
+    intervalSelect: document.getElementById("intervalSelect"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    bestBuyVal: document.getElementById("bestBuyVal"),
+    bestBuySub: document.getElementById("bestBuySub"),
+    bestSellVal: document.getElementById("bestSellVal"),
+    bestSellSub: document.getElementById("bestSellSub")
+  };
+
+  const state = {
+    fxRates: null,          // { EUR: x, SAR: x, EGP: x, SDG: x }
+    refreshMs: 30000,
+    countdownRemaining: 30,
+    countdownTimer: null,
+    firstLoadDone: false
+  };
+
+  function fmt(n, decimals) {
+    if (n === null || n === undefined || Number.isNaN(n)) return "—";
+    return Number(n).toLocaleString(undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  }
+
+  function showError(msg) {
+    els.errorBanner.innerHTML = msg;
+    els.errorBanner.classList.add("show");
+  }
+  function clearError() {
+    els.errorBanner.classList.remove("show");
+    els.errorBanner.innerHTML = "";
+  }
+
+  // ---------- Data fetchers ----------
+
+  async function fetchSpot() {
+    const res = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd");
+    if (!res.ok) throw new Error("Spot price request failed (" + res.status + ")");
+    const data = await res.json();
+    const price = data && data.tether && data.tether.usd;
+    if (typeof price !== "number") throw new Error("Unexpected spot price response");
+    return price;
+  }
+
+  async function fetchFxRates() {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD");
+    if (!res.ok) throw new Error("FX rate request failed (" + res.status + ")");
+    const data = await res.json();
+    if (!data || !data.rates) throw new Error("Unexpected FX response");
+    return data.rates; // 1 USD = rates[FIAT]
+  }
+
+  async function fetchP2P(fiat, type) {
+    const res = await fetch("https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ asset: "USDT", fiat, tradeType: type, page: 1, rows: 5 })
+    });
+    if (!res.ok) throw new Error("P2P request failed (" + res.status + ")");
+    const data = await res.json();
+    const rows = data && data.data;
+    if (!rows || !rows.length) return null;
+    // Median of returned rows is more robust than a single best-offer outlier.
+    const prices = rows.map(r => parseFloat(r.adv.price)).sort((a, b) => a - b);
+    const mid = Math.floor(prices.length / 2);
+    return prices.length % 2 ? prices[mid] : (prices[mid - 1] + prices[mid]) / 2;
+  }
+
+  // ---------- Rendering ----------
+
+  function renderSpot(price) {
+    els.spot.textContent = "$" + fmt(price, 4);
+    const dev = (price - 1) * 100; // % deviation from $1 peg
+    const clamped = Math.max(-0.5, Math.min(0.5, dev));
+    const pct = ((clamped + 0.5) / 1) * 100; // map -0.5..0.5 -> 0..100
+    els.pegFill.style.left = dev >= 0 ? "50%" : (50 - (pct - 50) * -1) + "%";
+    els.pegFill.style.width = Math.abs(pct - 50) + "%";
+    els.pegFill.style.left = dev >= 0 ? "50%" : (pct) + "%";
+    els.pegFill.style.background = dev >= 0 ? "var(--teal)" : "var(--coral)";
+    els.pegValue.innerHTML = (dev >= 0 ? "+" : "") + dev.toFixed(3) + "% " +
+      (dev >= 0 ? "above" : "below") + " peg";
+    els.spotMeta.textContent = "Source: CoinGecko (tether/usd)";
+  }
+
+  function renderSkeleton() {
+    els.table.innerHTML = COUNTRIES.map(() =>
+      `<tr class="skeleton"><td>Loading</td><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr>`
+    ).join("");
+  }
+
+  function signalFor(spreadPct) {
+    if (spreadPct === null) return { cls: "na", label: "N/A" };
+    if (spreadPct > 5) return { cls: "hot", label: "🔥 High spread" };
+    if (spreadPct > 2) return { cls: "good", label: "⚡ Notable" };
+    return { cls: "low", label: "Tight" };
+  }
+
+  function renderTable(rows) {
+    els.table.innerHTML = rows.map(r => {
+      const spreadPct = (r.buy && r.sell) ? ((r.sell - r.buy) / r.buy * 100) : null;
+      const sig = signalFor(spreadPct);
+      return `
+        <tr>
+          <td class="country-cell">${r.name}<span class="fiat">${r.fiat}</span></td>
+          <td class="teal">${r.buy !== null ? fmt(r.buy, 2) : "—"}</td>
+          <td class="coral">${r.sell !== null ? fmt(r.sell, 2) : "—"}</td>
+          <td class="dim">${spreadPct !== null ? spreadPct.toFixed(2) + "%" : "—"}</td>
+          <td>${r.buyUsd !== null ? "$" + fmt(r.buyUsd, 4) : "—"}</td>
+          <td><span class="signal-pill ${sig.cls}">${sig.label}</span></td>
+        </tr>`;
+    }).join("");
+  }
+
+  function renderSummary(rows) {
+    const withUsd = rows.filter(r => r.buyUsd !== null);
+    if (!withUsd.length) {
+      els.bestBuySub.textContent = "Normalized data unavailable";
+      els.bestSellSub.textContent = "Normalized data unavailable";
+      return;
+    }
+    const cheapest = withUsd.reduce((a, b) => (a.buyUsd < b.buyUsd ? a : b));
+    const priciestSell = rows.filter(r => r.sellUsd !== null)
+      .reduce((a, b) => (a.sellUsd > b.sellUsd ? a : b), { sellUsd: -Infinity });
+
+    els.bestBuyVal.textContent = "$" + fmt(cheapest.buyUsd, 4);
+    els.bestBuySub.textContent = cheapest.name + " (" + cheapest.fiat + ")";
+
+    if (priciestSell.sellUsd !== -Infinity) {
+      els.bestSellVal.textContent = "$" + fmt(priciestSell.sellUsd, 4);
+      els.bestSellSub.textContent = priciestSell.name + " (" + priciestSell.fiat + ")";
+    }
+  }
+
+  // ---------- Orchestration ----------
+
+  async function loadAll() {
+    els.refreshBtn.disabled = true;
+    let hadError = false;
+
+    // Spot price (independent of everything else)
+    try {
+      const spot = await fetchSpot();
+      renderSpot(spot);
+    } catch (e) {
+      hadError = true;
+      showError("Couldn't load the spot peg price. " + e.message);
+    }
+
+    // FX rates: fetch once, then reuse (rates barely move minute to minute)
+    if (!state.fxRates) {
+      try {
+        state.fxRates = await fetchFxRates();
+      } catch (e) {
+        hadError = true;
+        showError("Couldn't load FX rates, so USD-equivalent columns will be blank. " + e.message);
+      }
+    }
+
+    if (!state.firstLoadDone) renderSkeleton();
+
+    // All countries, all sides, in parallel
+    try {
+      const results = await Promise.all(COUNTRIES.map(async c => {
+        const [buy, sell] = await Promise.all([
+          fetchP2P(c.fiat, "BUY"),
+          fetchP2P(c.fiat, "SELL")
+        ]);
+        const rate = c.fiat === "USD" ? 1 : (state.fxRates ? state.fxRates[c.fiat] : null);
+        const buyUsd = (buy !== null && rate) ? buy / rate : null;
+        const sellUsd = (sell !== null && rate) ? sell / rate : null;
+        return { ...c, buy, sell, buyUsd, sellUsd };
+      }));
+
+      renderTable(results);
+      renderSummary(results);
+      els.lastUpdated.textContent = "Last updated: " + new Date().toLocaleTimeString();
+      if (!hadError) clearError();
+    } catch (e) {
+      hadError = true;
+      showError(
+        "Couldn't load P2P prices from Binance — this is very likely a <strong>CORS restriction</strong> " +
+        "(Binance's P2P endpoint isn't officially opened for browser calls from other domains). " +
+        "Run this page behind a small server-side proxy to fix it reliably. " +
+        "<code>" + e.message + "</code>"
+      );
+    }
+
+    state.firstLoadDone = true;
+    els.refreshBtn.disabled = false;
+    restartCountdown();
+  }
+
+  function restartCountdown() {
+    clearInterval(state.countdownTimer);
+    state.countdownRemaining = Math.round(state.refreshMs / 1000);
+    els.countdown.textContent = "Next refresh in " + state.countdownRemaining + "s";
+    state.countdownTimer = setInterval(() => {
+      state.countdownRemaining -= 1;
+      if (state.countdownRemaining <= 0) {
+        loadAll();
+        return;
+      }
+      els.countdown.textContent = "Next refresh in " + state.countdownRemaining + "s";
+    }, 1000);
+  }
+
+  els.refreshBtn.addEventListener("click", loadAll);
+  els.intervalSelect.addEventListener("change", e => {
+    state.refreshMs = parseInt(e.target.value, 10);
+    restartCountdown();
+  });
+
+  loadAll();
+})();
+</script>
+
+</body>
+</html>
